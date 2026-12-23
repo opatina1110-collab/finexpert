@@ -1128,7 +1128,7 @@
 
     const FALLBACK_DATA = {
       closers: [
-        { name: "Полина", moves: 40, before20: 10, after21: 3, agents: 2, recs: 0, brak: 3, vki: 2, rop: 0 },
+        { name: "Полина", moves: 43, before20: 10, after21: 5, agents: 2, recs: 0, brak: 3, vki: 3, rop: 0 },
         { name: "Кирилл", moves: 43, before20: 12, after21: 1, agents: 1, recs: 3, brak: 0, vki: 2, rop: 0 },
         { name: "Дарья", moves: 21, before20: 6, after21: 1, agents: 1, recs: 1, brak: 0, vki: 0, rop: 0 },
         { name: "Анастасия", moves: 23, before20: 7, after21: 0, agents: 1, recs: 1, brak: 0, vki: 0, rop: 0 },
@@ -1136,14 +1136,14 @@
       ],
       hunters: [
         { name: "Константин", moves: 125, before20: 37, after21: 0, agents: 10, recs: 2, brak: 2, rop: 0, planPct: 82, planPctLabel: "82%" },
-        { name: "Алена", moves: 125, before20: 33, after21: 9, agents: 7, recs: 5, brak: 5, rop: 0, planPct: 75, planPctLabel: "75%" },
-        { name: "Надежда", moves: 76, before20: 20, after21: 2, agents: 5, recs: 4, brak: 5, rop: 0, planPct: 39, planPctLabel: "39%" },
+        { name: "Алена", moves: 129, before20: 33, after21: 11, agents: 9, recs: 5, brak: 5, rop: 0, planPct: 79, planPctLabel: "79%" },
+        { name: "Надежда", moves: 78, before20: 20, after21: 3, agents: 6, recs: 4, brak: 5, rop: 0, planPct: 41, planPctLabel: "41%" },
         { name: "Юлия", moves: 108, before20: 33, after21: 0, agents: 5, recs: 2, brak: 2, rop: 0, planPct: 59, planPctLabel: "59%" },
-        { name: "Никита", moves: 119, before20: 32, after21: 8, agents: 9, recs: 4, brak: 2, rop: 0, planPct: 71, planPctLabel: "71%" }
+        { name: "Никита", moves: 121, before20: 32, after21: 9, agents: 10, recs: 4, brak: 2, rop: 0, planPct: 73, planPctLabel: "73%" }
       ],
       teamGoal: {
-        remainingDeals: 17,
-        remainingRevenue: 1390350
+        remainingDeals: 15,
+        remainingRevenue: 1297850
       }
     };
 
@@ -1444,6 +1444,57 @@
         break;
       }
 
+      // Резервный поиск Закрывателей по колонке "Гонки" (если gviz скрыл шапку Закрывателей при сдвиге строк)
+      if (closers.length === 0 && hunters.length > 0 && huntersStartRow < grid.length) {
+        const hHdr = findHuntersHeader(grid[huntersStartRow], baseColGuess);
+        if (hHdr) {
+          const base = hHdr.name;
+          closersHeader = {
+            name: base,
+            moves: base + 1,
+            before20: base + 2,
+            after21: base + 3,
+            agents: base + 4,
+            recs: base + 5,
+            brak: base + 6,
+            vki: base + 7,
+            rop: base + 8,
+            bank: base + 9,
+            bankPlan: base + 10
+          };
+          for (let j = 0; j < huntersStartRow; j++) {
+            const row = grid[j];
+            const name = toText(row[base]);
+            const lowerName = norm(name);
+            if (!name || lowerName === "итого" || lowerName === "всего" || lowerName === "гонки" || !hasNum(row[base + 1])) {
+              if (closers.length > 0) {
+                closersEndRow = j;
+                break;
+              }
+              continue;
+            }
+            closers.push({
+              name,
+              moves: toNum(row[closersHeader.moves]),
+              before20: toNum(row[closersHeader.before20]),
+              after21: toNum(row[closersHeader.after21]),
+              agents: toNum(row[closersHeader.agents]),
+              recs: toNum(row[closersHeader.recs]),
+              brak: toNum(row[closersHeader.brak]),
+              vki: toNum(row[closersHeader.vki]),
+              rop: toNum(row[closersHeader.rop])
+            });
+            if (hasNum(row[closersHeader.bank])) {
+              closersBankVals.push(toNum(row[closersHeader.bank]));
+            }
+            if (hasNum(row[closersHeader.bankPlan])) {
+              closersBankPlanVals.push(toNum(row[closersHeader.bankPlan]));
+            }
+            closersEndRow = j;
+          }
+        }
+      }
+
       // 3. Парсим остаток до командного плана (штуки и рубли под таблицей Закрывателей)
       let remainingDeals = null;
       let remainingRevenue = null;
@@ -1648,7 +1699,7 @@
         window.google.visualization.Query = window.google.visualization.Query || {};
         window.google.visualization.Query.setResponse = handleResp;
 
-        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&tqx=out:json;responseHandler:${cbName}&_=${Date.now()}`;
+        const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&headers=4&tqx=out:json;responseHandler:${cbName}&_=${Date.now()}`;
         const script = document.createElement("script");
         script.src = url;
         script.async = true;
@@ -1676,8 +1727,8 @@
       setSyncStatus("loading", "Обновление из Google Таблицы…");
 
       const cacheBust = Date.now();
-      const csvUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SHEET_GID}&_=${cacheBust}`;
-      const jsonUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${SHEET_GID}&_=${cacheBust}`;
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=4&gid=${SHEET_GID}&_=${cacheBust}`;
+      const jsonUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&headers=4&gid=${SHEET_GID}&_=${cacheBust}`;
 
       try {
         // 1. Быстрый прямой fetch CSV (без стороннего <script>, работает в любых браузерах и WebView)
